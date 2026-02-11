@@ -1,11 +1,15 @@
-// index.js - Bot de Discord curado con keep-alive para Render 24/7
+import { Client, GatewayIntentBits, Events, ActivityType } from 'discord.js';
+import express from 'express';
+import dotenv from 'dotenv';
+import chalk from 'chalk';
+import path from 'path';
+import { fileURLToPath } from 'url';
 
-require('dotenv').config();
-const { Client, GatewayIntentBits, Events, ActivityType } = require('discord.js');
-const express = require('express');
-const app = express();
+dotenv.config();
 
-// Configuración del bot con intents curados
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
@@ -15,69 +19,102 @@ const client = new Client({
   ]
 });
 
-// Logging avanzado
-function log(message, level = 'INFO') {
-  console.log(`[${new Date().toISOString()}] [${level}] ${message}`);
-}
+const app = express();
+const PORT = process.env.PORT || 3000;
 
-// Evento ready - bot online con status personalizado
+// ────────────────────────────────────────────────
+//  Logs modernos con Chalk (estilo Railway/Render)
+// ────────────────────────────────────────────────
+const log = {
+  info: (msg) => console.log(chalk.blue(`[${new Date().toISOString()}] ${chalk.bold('INFO')} ${msg}`)),
+  success: (msg) => console.log(chalk.green(`[${new Date().toISOString()}] ${chalk.bold('SUCCESS')} ${msg}`)),
+  warn: (msg) => console.log(chalk.yellow(`[${new Date().toISOString()}] ${chalk.bold('WARN')} ${msg}`)),
+  error: (msg) => console.log(chalk.red(`[${new Date().toISOString()}] ${chalk.bold('ERROR')} ${msg}`)),
+  fatal: (msg) => console.log(chalk.bgRed.white(`[${new Date().toISOString()}] ${chalk.bold('FATAL')} ${msg}`))
+};
+
+// ────────────────────────────────────────────────
+//  Bot Ready - Status chulo y moderno
+// ────────────────────────────────────────────────
 client.once(Events.ClientReady, () => {
-  log(`Bot online como ${client.user.tag}`);
-  client.user.setActivity('online 24/7 con Discord-Bt', { type: ActivityType.Playing });
+  log.success(`Bot conectado como ${chalk.cyan(client.user.tag)}`);
+  client.user.setPresence({
+    activities: [{ name: '24/7 Hosting • discord-bt', type: ActivityType.Playing }],
+    status: 'online'
+  });
 });
 
-// Evento de mensaje - comandos curados (expande aquí)
-client.on(Events.MessageCreate, (message) => {
+// ────────────────────────────────────────────────
+//  Comandos básicos (expande aquí lo que quieras)
+// ────────────────────────────────────────────────
+client.on(Events.MessageCreate, async (message) => {
   if (message.author.bot) return;
 
-  if (message.content.startsWith('!ping')) {
-    message.reply('Pong! Estoy online 24/7 gracias a Discord-Bt.').catch(err => log(`Error reply: ${err}`, 'ERROR'));
-  } else if (message.content.startsWith('!help')) {
-    message.reply('Comandos: !ping, !help, !status').catch(err => log(`Error reply: ${err}`, 'ERROR'));
-  } else if (message.content.startsWith('!status')) {
-    message.reply(`Uptime: ${process.uptime()} segundos. Servidores: ${client.guilds.cache.size}`).catch(err => log(`Error reply: ${err}`, 'ERROR'));
+  const prefix = '!';
+  if (!message.content.startsWith(prefix)) return;
+
+  const args = message.content.slice(prefix.length).trim().split(/ +/);
+  const command = args.shift().toLowerCase();
+
+  if (command === 'ping') {
+    await message.reply(`Pong! Latencia: ${client.ws.ping}ms • Online 24/7 con Discord-Bt`);
+  }
+
+  if (command === 'status') {
+    await message.reply(`Uptime: ${Math.floor(process.uptime() / 3600)}h ${Math.floor((process.uptime() % 3600) / 60)}m\nServidores: ${client.guilds.cache.size}`);
+  }
+
+  if (command === 'help') {
+    await message.reply('Comandos disponibles: !ping, !status, !help');
   }
 });
 
-// Error handling curado
-client.on(Events.Error, error => {
-  log(`Client error: ${error}`, 'ERROR');
-});
+// ────────────────────────────────────────────────
+//  Error Handling premium (estilo producción)
+// ────────────────────────────────────────────────
+client.on(Events.Error, (error) => log.error(`Client error: ${error}`));
 
-client.on(Events.ShardDisconnect, (event, id) => {
-  log(`Shard ${id} disconnected. Code: ${event.code}`, 'WARN');
-  // Auto-reconnect logic
+client.on(Events.ShardDisconnect, (closeEvent, shardId) => {
+  log.warn(`Shard ${shardId} desconectado (code ${closeEvent.code}). Reintentando...`);
   setTimeout(() => client.login(process.env.DISCORD_TOKEN), 5000);
 });
 
-// Login seguro con token de .env
-client.login(process.env.DISCORD_TOKEN).catch(err => {
-  log(`Login error: ${err}`, 'FATAL');
+process.on('unhandledRejection', (error) => log.error(`Unhandled Rejection: ${error}`));
+
+process.on('uncaughtException', (error) => {
+  log.fatal(`Uncaught Exception: ${error.stack}`);
   process.exit(1);
 });
 
-// Keep-alive server para Render (ping cada 5 min con UptimeRobot)
+// ────────────────────────────────────────────────
+//  Keep-alive server (para Render no duerma)
+// ────────────────────────────────────────────────
 app.get('/', (req, res) => {
-  res.send('Bot online 24/7!');
+  res.status(200).send(`
+    <html>
+      <head><title>Discord-Bt Status</title></head>
+      <body style="background:#0f0f0f;color:#00ff9d;font-family:monospace;text-align:center;padding:50px;">
+        <h1 style="color:#00ff9d;">Discord-Bt Online 24/7</h1>
+        <p>Status: <strong>Active</strong> • Uptime: ${Math.floor(process.uptime() / 3600)}h</p>
+        <p style="color:#888;">Powered by Render • Made with ❤️ by AlexDev</p>
+      </body>
+    </html>
+  `);
 });
 
-const port = process.env.PORT || 3000;
-app.listen(port, () => {
-  log(`Keep-alive server corriendo en puerto ${port}`);
+app.listen(PORT, () => {
+  log.success(`Keep-alive server activo en puerto ${chalk.cyan(PORT)}`);
 });
 
-// Graceful shutdown curado
-process.on('SIGTERM', () => {
-  log('SIGTERM recibido. Cerrando...');
-  client.destroy();
-  process.exit(0);
-});
-
-process.on('uncaughtException', error => {
-  log(`Uncaught exception: ${error.stack}`, 'FATAL');
+// ────────────────────────────────────────────────
+//  Login del bot (último paso)
+// ────────────────────────────────────────────────
+if (!process.env.DISCORD_TOKEN) {
+  log.fatal('DISCORD_TOKEN no encontrado en .env');
   process.exit(1);
-});
+}
 
-process.on('unhandledRejection', error => {
-  log(`Unhandled rejection: ${error.stack}`, 'ERROR');
+client.login(process.env.DISCORD_TOKEN).catch(err => {
+  log.fatal(`Error al iniciar sesión: ${err}`);
+  process.exit(1);
 });
