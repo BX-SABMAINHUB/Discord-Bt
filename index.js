@@ -39,7 +39,7 @@ const log = {
 client.once(Events.ClientReady, () => {
   log.success(`Bot conectado como ${chalk.cyan(client.user.tag)}`);
   client.user.setPresence({
-    activities: [{ name: '24/7 Hosting • discord-bt', type: ActivityType.Playing }],
+    activities: [{ name: 'Made by @lex Dev', type: ActivityType.Playing }],
     status: 'online'
   });
 });
